@@ -1,0 +1,50 @@
+[package]
+name = "findex-windows"
+version = "0.0.0"
+edition = "2024"
+license = "MIT"
+rust-version = "1.97"
+publish = false
+description = "The findex Windows app: tray icon over the findex Agent (pause/resume background sync, sync now, status, hold off shutdown while busy)"
+
+[lints]
+workspace = true
+
+[[bin]]
+name = "findex-tray"
+path = "src/main.rs"
+
+[dependencies]
+anyhow = "1.0.105"
+findex-agent = { git = "https://github.com/findex-search/findex-agent", tag = "v0.6.0" }
+serde = { version = "1.0.230", features = ["derive"] }
+serde_json = "1.0.157"
+tokio = { version = "1.54.1", features = ["rt", "macros"] }
+
+[workspace]
+resolver = "3"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+too_many_lines = "warn"
+unwrap_used = "warn"
+
+[workspace.lints.rust]
+# `deny`, not `forbid`: OS-API wrappers may `#[allow(unsafe_code)]` in exactly one module each,
+# with a `// SAFETY:` comment on every block.
+unsafe_code = "deny"
+
+[profile.dev]
+debug = "line-tables-only"
+
+[profile.dev.package."*"]
+debug = false
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[target."cfg(windows)".dependencies]
+tao = "0.38.0"
+tray-icon = "0.28.0"
+windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_System_Shutdown"] }
