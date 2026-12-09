@@ -16,7 +16,7 @@ Part of **[findex](https://github.com/findex-search)**, a self-hosted, multi-dev
   paused or when the Agent isn't running; the tooltip and menu say what's going on.
 - **Background sync** on or off (pauses the Agent; it resumes from where it was).
 - **Sync now:** reconnects and catches up at full speed.
-- **Open search:** the findex web UI of your Server.
+- **Search…** opens the native [findex search](https://github.com/findex-search/findex-desktop) window; **Open web UI** the browser version.
 - **Hold off shutdown while syncing** (on by default, untick to opt out): while a sync or a file
   Transfer runs, Windows lists findex on its shutdown screen ("findex is finishing a sync") and
   waits, up to 2 minutes; "Shut down anyway" still works.
@@ -39,7 +39,7 @@ Cross-builds from Linux: `cargo build --release --target x86_64-pc-windows-gnu`.
 
 ## Roadmap
 
-A fast native search window (hotkey, instant results) is next; see the findex task list.
+A global hotkey for the search window is next.
 
 > [!NOTE]
 > **AI disclosure.** findex is written largely by AI coding agents (Claude, Codex) under the

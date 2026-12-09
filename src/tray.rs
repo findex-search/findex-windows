@@ -81,6 +81,21 @@ fn poll_forever(pipe: &str, proxy: &EventLoopProxy<Ui>) {
     }
 }
 
+/// Starts the native search window (`findex-search.exe` next to this program), telling it the
+/// Server so the first login needs only user name and password.
+fn launch_search(server: Option<String>) {
+    let exe = std::env::current_exe()
+        .ok()
+        .and_then(|p| p.parent().map(|d| d.join("findex-search.exe")));
+    if let Some(exe) = exe {
+        let mut cmd = std::process::Command::new(exe);
+        if let Some(s) = server {
+            cmd.arg("--server").arg(s);
+        }
+        let _ = cmd.spawn();
+    }
+}
+
 /// Runs the tray app until Quit.
 ///
 /// # Errors
@@ -98,7 +113,8 @@ pub fn run() -> anyhow::Result<()> {
     crate::shutdown::install(hwnd);
 
     let status_item = MenuItem::new("Starting…", false, None);
-    let open = MenuItem::new("Open search", false, None);
+    let open = MenuItem::new("Search…", true, None);
+    let web = MenuItem::new("Open web UI", false, None);
     let background = CheckMenuItem::new("Background sync", false, true, None);
     let sync_now = MenuItem::new("Sync now", false, None);
     let hold = CheckMenuItem::new(
@@ -113,6 +129,7 @@ pub fn run() -> anyhow::Result<()> {
         &status_item,
         &PredefinedMenuItem::separator(),
         &open,
+        &web,
         &background,
         &sync_now,
         &PredefinedMenuItem::separator(),
@@ -162,7 +179,7 @@ pub fn run() -> anyhow::Result<()> {
                 {
                     let _ = tray.set_icon(Some(i));
                 }
-                open.set_enabled(s.web_url().is_some());
+                web.set_enabled(s.web_url().is_some());
                 background.set_enabled(reachable);
                 background.set_checked(reachable && !s.paused);
                 sync_now.set_enabled(reachable && s.phase != "syncing");
@@ -177,6 +194,8 @@ pub fn run() -> anyhow::Result<()> {
             }
             Ui::Menu(e) => {
                 if e.id == open.id() {
+                    launch_search(last.as_ref().and_then(Status::web_url));
+                } else if e.id == web.id() {
                     if let Some(url) = last.as_ref().and_then(Status::web_url) {
                         let _ = std::process::Command::new("explorer").arg(url).spawn();
                     }
