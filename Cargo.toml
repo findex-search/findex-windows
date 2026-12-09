@@ -45,6 +45,7 @@ lto = "thin"
 strip = true
 
 [target."cfg(windows)".dependencies]
+global-hotkey = "0.7"
 tao = "0.38.0"
 tray-icon = "0.28.0"
 windows-sys = { version = "0.101.0", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging", "Win32_UI_Shell", "Win32_System_Shutdown"] }

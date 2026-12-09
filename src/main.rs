@@ -5,6 +5,8 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
 #[cfg(windows)]
+mod focus;
+#[cfg(windows)]
 mod shutdown;
 #[cfg(windows)]
 mod tray;

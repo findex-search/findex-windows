@@ -13,6 +13,9 @@ pub struct Settings {
     pub hold_max_secs: u64,
     /// The Agent's control channel.
     pub pipe: String,
+    /// Global shortcut that opens the search window (or brings it to the front), e.g.
+    /// `ctrl+alt+KeyF`; empty turns it off.
+    pub hotkey: String,
 }
 
 impl Default for Settings {
@@ -21,6 +24,7 @@ impl Default for Settings {
             hold_shutdown: true,
             hold_max_secs: 120,
             pipe: findex_agent::ipc::PIPE.to_owned(),
+            hotkey: "alt+shift+KeyF".to_owned(),
         }
     }
 }

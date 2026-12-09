@@ -18,6 +18,8 @@ enum Ui {
     /// A status poll answered (`None`: the Agent isn't reachable).
     Status(Option<Status>),
     Menu(MenuEvent),
+    /// The global shortcut was pressed.
+    Hotkey,
 }
 
 /// A 32×32 icon: blue square with white list bars; grey when paused, amber while syncing.
@@ -82,8 +84,15 @@ fn poll_forever(pipe: &str, proxy: &EventLoopProxy<Ui>) {
 }
 
 /// Starts the native search window (`findex-search.exe` next to this program), telling it the
-/// Server so the first login needs only user name and password.
-fn launch_search(server: Option<String>) {
+/// Server so the first login needs only user name and password. When the one this tray started
+/// is still open, brings it to the front instead.
+fn launch_search(running: &mut Option<std::process::Child>, server: Option<String>) {
+    if let Some(child) = running
+        && matches!(child.try_wait(), Ok(None))
+        && crate::focus::bring_to_front(child.id())
+    {
+        return;
+    }
     let exe = std::env::current_exe()
         .ok()
         .and_then(|p| p.parent().map(|d| d.join("findex-search.exe")));
@@ -92,7 +101,7 @@ fn launch_search(server: Option<String>) {
         if let Some(s) = server {
             cmd.arg("--server").arg(s);
         }
-        let _ = cmd.spawn();
+        *running = cmd.spawn().ok();
     }
 }
 
@@ -148,12 +157,35 @@ pub fn run() -> anyhow::Result<()> {
             let _ = p.send_event(Ui::Menu(e));
         }
     })));
+    // The global shortcut (a bad or taken one is skipped: the menu still works).
+    let hotkeys = global_hotkey::GlobalHotKeyManager::new().ok();
+    let hotkey = settings
+        .hotkey
+        .parse::<global_hotkey::hotkey::HotKey>()
+        .ok();
+    if let (Some(m), Some(k)) = (&hotkeys, hotkey)
+        && m.register(k).is_ok()
+    {
+        open.set_text(format!("Search…\t{}", settings.hotkey.replace("Key", "")));
+        let proxy = std::sync::Mutex::new(event_loop.create_proxy());
+        global_hotkey::GlobalHotKeyEvent::set_event_handler(Some(
+            move |e: global_hotkey::GlobalHotKeyEvent| {
+                if e.state == global_hotkey::HotKeyState::Pressed
+                    && let Ok(p) = proxy.lock()
+                {
+                    let _ = p.send_event(Ui::Hotkey);
+                }
+            },
+        ));
+    }
     let poller = event_loop.create_proxy();
     let pipe = settings.pipe.clone();
     std::thread::spawn(move || poll_forever(&pipe, &poller));
 
     let mut last: Option<Status> = None;
+    let mut search: Option<std::process::Child> = None;
     event_loop.run(move |event, _, flow| {
+        let _keep = &hotkeys; // unregisters the shortcut when the app exits
         *flow = ControlFlow::Wait;
         let Event::UserEvent(ev) = event else {
             return;
@@ -192,9 +224,10 @@ pub fn run() -> anyhow::Result<()> {
                 crate::shutdown::set(hwnd, busy, settings.hold_max_secs, reason);
                 last = reachable.then_some(s);
             }
+            Ui::Hotkey => launch_search(&mut search, last.as_ref().and_then(Status::web_url)),
             Ui::Menu(e) => {
                 if e.id == open.id() {
-                    launch_search(last.as_ref().and_then(Status::web_url));
+                    launch_search(&mut search, last.as_ref().and_then(Status::web_url));
                 } else if e.id == web.id() {
                     if let Some(url) = last.as_ref().and_then(Status::web_url) {
                         let _ = std::process::Command::new("explorer").arg(url).spawn();
